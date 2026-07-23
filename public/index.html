@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>내일 날씨 알림 봇</title>
+    <!-- 파비콘(탭 아이콘). 없으면 브라우저가 /favicon.ico 를 찾다가 404를 냅니다. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌤</text></svg>"
+    />
+    <style>
+      :root {
+        --bg: #f4f6fb;
+        --card: #ffffff;
+        --text: #1a1d29;
+        --muted: #6b7280;
+        --line: #e5e7eb;
+        --accent: #2563eb;
+        --ok: #059669;
+        --err: #dc2626;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12141c;
+          --card: #1c1f2b;
+          --text: #f0f2f8;
+          --muted: #9aa1b1;
+          --line: #2c3040;
+          --accent: #60a5fa;
+          --ok: #34d399;
+          --err: #f87171;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+        line-height: 1.6;
+      }
+      .wrap { max-width: 520px; margin: 0 auto; }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      .sub { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      .city { color: var(--muted); font-size: 14px; }
+      .date { font-size: 15px; font-weight: 600; margin-top: 2px; }
+      .big { font-size: 40px; line-height: 1.2; margin: 12px 0 4px; }
+      .headline { font-size: 17px; font-weight: 600; }
+      .meta { color: var(--muted); font-size: 14px; margin-top: 4px; }
+      .advice {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px dashed var(--line);
+      }
+      .advice p { margin: 0 0 6px; font-size: 15px; }
+      .preview {
+        white-space: pre-wrap;
+        font-size: 13px;
+        color: var(--muted);
+        background: var(--bg);
+        border-radius: 10px;
+        padding: 12px;
+        margin: 0;
+      }
+      .label { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+      button {
+        width: 100%;
+        padding: 14px;
+        font-size: 16px;
+        font-weight: 600;
+        font-family: inherit;
+        color: #fff;
+        background: var(--accent);
+        border: 0;
+        border-radius: 12px;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.55; cursor: not-allowed; }
+      button.ghost {
+        background: transparent;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        font-size: 14px;
+        padding: 10px;
+        margin-top: 8px;
+      }
+      .status { font-size: 14px; margin-top: 10px; text-align: center; }
+      .status.ok { color: var(--ok); }
+      .status.err { color: var(--err); }
+      .error {
+        color: var(--err);
+        font-size: 14px;
+        white-space: pre-wrap;
+      }
+      .setup { font-size: 14px; }
+      .setup h2 { font-size: 16px; margin: 0 0 8px; }
+      .setup ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+      .setup li { margin-bottom: 6px; }
+      .setup code {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>🌤 내일 날씨 알림 봇</h1>
+      <p class="sub">매일 아침, 내일 날씨와 챙길 것을 텔레그램으로 보내드려요.</p>
+
+      <!-- 날씨가 표시되는 곳 -->
+      <div class="card" id="weather">불러오는 중…</div>
+
+      <!-- 텔레그램으로 보낼 메시지 미리보기 -->
+      <div class="card">
+        <p class="label">텔레그램으로 보낼 메시지</p>
+        <pre class="preview" id="preview">불러오는 중…</pre>
+      </div>
+
+      <button id="sendBtn" disabled>지금 바로 보내기</button>
+      <button class="ghost" id="reloadBtn">다시 불러오기</button>
+      <p class="status" id="status"></p>
+    </div>
+
+    <script>
+      const $weather = document.getElementById('weather');
+      const $preview = document.getElementById('preview');
+      const $sendBtn = document.getElementById('sendBtn');
+      const $reloadBtn = document.getElementById('reloadBtn');
+      const $status = document.getElementById('status');
+
+      function setStatus(text, kind) {
+        $status.textContent = text;
+        $status.className = 'status' + (kind ? ' ' + kind : '');
+      }
+
+      // "20260724" -> "7월 24일 (금)"
+      function formatDate(ymd) {
+        const y = +ymd.slice(0, 4), m = +ymd.slice(4, 6), d = +ymd.slice(6, 8);
+        const w = ['일','월','화','수','목','금','토'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+        return `${m}월 ${d}일 (${w})`;
+      }
+
+      // 1) 날씨 불러와서 화면에 표시하기
+      async function loadWeather() {
+        $weather.textContent = '불러오는 중…';
+        $preview.textContent = '불러오는 중…';
+        $sendBtn.disabled = true;
+        setStatus('');
+
+        try {
+          const res = await fetch('/api/weather');
+          const data = await res.json();
+
+          // 아직 키를 안 넣은 경우 → 에러가 아니라 '해야 할 일' 안내
+          if (data.needsSetup) {
+            $weather.innerHTML = `
+              <div class="setup">
+                <h2>🔑 아직 설정이 끝나지 않았어요</h2>
+                <div>${data.error}</div>
+                <ol>
+                  <li><code>.env.local</code> 파일을 엽니다</li>
+                  <li>비어 있는 값을 채웁니다</li>
+                  <li>터미널에서 서버를 껐다가 <code>npm run dev</code> 로 다시 켭니다</li>
+                </ol>
+              </div>`;
+            $preview.textContent = '-';
+            return;
+          }
+
+          if (!data.ok) throw new Error(data.error);
+
+          const t = data.tomorrow;
+          $weather.innerHTML = `
+            <div class="city">${data.region.label}</div>
+            <div class="date">${formatDate(t.date)}</div>
+            <div class="big">${t.tmn ?? '-'}° / ${t.tmx ?? '-'}°</div>
+            <div class="headline">${t.skyText}${t.ptyText ? ', ' + t.ptyText : ''}</div>
+            <div class="meta">
+              강수확률 ${t.pop ?? '-'}%
+              · 발표 ${data.base.base_date} ${data.base.base_time}
+            </div>
+            <div class="advice">
+              ${data.advice.map((a) => `<p>💡 ${a}</p>`).join('')}
+            </div>`;
+
+          $preview.textContent = data.message;
+          $sendBtn.disabled = false;
+        } catch (err) {
+          $weather.innerHTML = `<div class="error">😢 날씨를 불러오지 못했어요.\n${err.message}</div>`;
+          $preview.textContent = '-';
+        }
+      }
+
+      // 2) 지금 바로 텔레그램으로 보내기
+      async function sendNow() {
+        $sendBtn.disabled = true;
+        setStatus('보내는 중…');
+
+        try {
+          const res = await fetch('/api/send', { method: 'POST' });
+          const data = await res.json();
+
+          if (data.needsSetup) throw new Error(data.error);
+          if (!data.ok) throw new Error(data.error);
+          setStatus('✅ 발송 완료! 텔레그램을 확인해 보세요.', 'ok');
+        } catch (err) {
+          setStatus('❌ ' + err.message, 'err');
+        } finally {
+          $sendBtn.disabled = false;
+        }
+      }
+
+      $sendBtn.addEventListener('click', sendNow);
+      $reloadBtn.addEventListener('click', loadWeather);
+      loadWeather();
+    </script>
+  </body>
+</html>

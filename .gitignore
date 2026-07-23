@@ -1,0 +1,21 @@
+# 🔑 API 키가 들어있는 파일 — 절대 커밋하지 마세요
+.env
+.env.local
+.env.*.local
+
+# 발급받은 인증키를 그대로 붙여넣어 둔 개인 메모 — 커밋 금지
+api.md
+
+# 의존성 / 빌드 결과물
+node_modules/
+.vercel/
+.DS_Store
+
+# 영상 렌더링 결과물 (용량이 커서 커밋하지 않습니다)
+video/out/
+
+# 작업 중 생긴 임시 파일
+_regions_raw.json
+_regions_body.js
+_sidos.txt
+_guide.txt

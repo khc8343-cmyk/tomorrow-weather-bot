@@ -1,0 +1,14 @@
+{
+  "name": "tomorrow-weather-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "매일 내일 날씨와 챙길 것을 텔레그램으로 알려주는 서비스",
+  "scripts": {
+    "dev": "node --watch --env-file=.env.local dev-server.mjs",
+    "preview": "node scripts/preview-message.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

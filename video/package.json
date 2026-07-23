@@ -1,0 +1,18 @@
+{
+  "name": "weather-bot-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "내일 날씨 알림 봇 제품 소개 영상 (Remotion)",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx ProductIntro out/product-intro.mp4",
+    "still": "remotion still src/index.jsx ProductIntro out/thumbnail.png --frame=160"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.409",
+    "@remotion/google-fonts": "4.0.409",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.409"
+  }
+}
